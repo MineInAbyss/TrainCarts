@@ -670,6 +670,15 @@ public class CartAttachmentSeat extends CartAttachment {
     }
 
     /**
+     * Gets whether the Player in this seat is currently made invisible to himself by the first-person view mode
+     *
+     * @return True if the real player is hidden from his own view
+     */
+    public boolean isRealPlayerHiddenFromSelf() {
+        return this.firstPerson.getViewer() != null && this.firstPerson.getLiveMode().isRealPlayerInvisible();
+    }
+
+    /**
      * Gets the Entity that is displayed and controlled in this seat
      * 
      * @return seated entity

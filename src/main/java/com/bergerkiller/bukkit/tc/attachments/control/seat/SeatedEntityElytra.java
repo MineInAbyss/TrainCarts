@@ -71,6 +71,8 @@ class SeatedEntityElytra extends SeatedEntity {
 
     private void sendUpdatedMetadata(int entityId, boolean invisible) {
         DataWatcher meta = new DataWatcher();
+        // setFlag only registers the key when a flag changes from 0, so clearing all flags would otherwise send nothing
+        meta.set(EntityHandle.DATA_FLAGS, (byte) 0);
         getMetadataFunction(invisible).accept(meta);
         ClientboundSetEntityDataPacketHandle packet = ClientboundSetEntityDataPacketHandle.createNew(entityId, meta, true);
         for (AttachmentViewer viewer : seat.getAttachmentViewers()) {
