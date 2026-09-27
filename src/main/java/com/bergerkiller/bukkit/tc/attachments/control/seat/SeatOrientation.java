@@ -17,6 +17,10 @@ import com.bergerkiller.generated.net.minecraft.server.level.EntityTrackerEntryS
  * Tracks and updates the orientation of a seated entity
  */
 public class SeatOrientation {
+    // Pitch or roll in degrees at which a hybrid elytra seat switches to the elytra pose, and back to sitting
+    private static final double HYBRID_FLY_ANGLE = 25.0;
+    private static final double HYBRID_SIT_ANGLE = 15.0;
+
     private float _entityLastYaw = 0;
     private float _entityLastPitch = 0;
     private float _entityLastHeadYaw = 0;
@@ -84,18 +88,22 @@ public class SeatOrientation {
         // Yaw of vehicle player is on = yaw, player will rotate along
         _mountYaw = (float) pyr.getY();
 
-        // Limit head rotation within range of yaw
-        float pitch = (float) (pyr.getX() - 90.0);
-        float headRot = seated.isDummyPlayer() ? _mountYaw : EntityHandle.fromBukkit(seated.getEntity()).getHeadRotation();
-        final float HEAD_ROT_LIM = 30.0f;
-        if (MathUtil.getAngleDifference(headRot, _mountYaw) > HEAD_ROT_LIM) {
-            if (MathUtil.getAngleDifference(headRot, _mountYaw + HEAD_ROT_LIM) <
-                MathUtil.getAngleDifference(headRot, _mountYaw - HEAD_ROT_LIM)) {
-                headRot = _mountYaw + HEAD_ROT_LIM;
-            } else {
-                headRot = _mountYaw - HEAD_ROT_LIM;
+        if (seated.isHybrid()) {
+            // Hysteresis between the two angles stops the pose flickering around a single threshold
+            double tilt = Math.max(Math.abs(pyr.getX()), Math.abs(pyr.getZ()));
+            if (seated.isFlying() ? (tilt < HYBRID_SIT_ANGLE) : (tilt > HYBRID_FLY_ANGLE)) {
+                seated.setFlying(!seated.isFlying());
+                this._entityRotationCtr = 0;
+            }
+            if (!seated.isFlying()) {
+                synchronizeElytraSitting(seat, seated, viewerToIgnore);
+                return;
             }
         }
+
+        // Limit head rotation within range of yaw
+        float pitch = (float) (pyr.getX() - 90.0);
+        float headRot = limitHeadYaw(seated.isDummyPlayer() ? _mountYaw : EntityHandle.fromBukkit(seated.getEntity()).getHeadRotation(), 30.0f);
 
         // When pitch glitches out, swap the entities to avoid a glitch 180 turn
         if (Util.isProtocolRotationGlitched(pitch, this._entityLastPitch)) {
@@ -155,6 +163,53 @@ public class SeatOrientation {
         } else {
             this._entityRotationCtr--;
         }
+    }
+
+    // Upright sitting pose of a hybrid elytra seat, where the head freely follows where the player looks
+    private void synchronizeElytraSitting(CartAttachmentSeat seat, SeatedEntityElytra seated, Player viewerToIgnore) {
+        float headYaw = limitHeadYaw(seated.isDummyPlayer() ? _mountYaw : EntityHandle.fromBukkit(seated.getEntity()).getHeadRotation(), 75.0f);
+        float headPitch = seated.isDummyPlayer() ? 0.0f : seated.getEntity().getLocation().getPitch();
+        int entityId = seated.getFakePlayerId();
+
+        if (EntityTrackerEntryStateHandle.hasProtocolRotationChanged(headYaw, this._entityLastHeadYaw)) {
+            ClientboundRotateHeadPacketHandle headPacket = ClientboundRotateHeadPacketHandle.createNew(entityId, headYaw);
+            this._entityLastHeadYaw = headPacket.getHeadYaw();
+            for (AttachmentViewer viewer : seat.getAttachmentViewers()) {
+                if (viewer.getPlayer() != viewerToIgnore) {
+                    viewer.send(headPacket);
+                }
+            }
+        }
+
+        // Resent regularly, the client would otherwise turn the body towards the head after a short delay
+        if (this._entityRotationCtr == 0 ||
+            EntityTrackerEntryStateHandle.hasProtocolRotationChanged(_mountYaw, this._entityLastYaw) ||
+            EntityTrackerEntryStateHandle.hasProtocolRotationChanged(headPitch, this._entityLastPitch))
+        {
+            this._entityRotationCtr = 10;
+            ClientboundMoveEntityPacketHandle.RotHandle lookPacket = ClientboundMoveEntityPacketHandle.RotHandle.createNew(entityId, _mountYaw, headPitch, false);
+            this._entityLastYaw = lookPacket.getYaw();
+            this._entityLastPitch = lookPacket.getPitch();
+            for (AttachmentViewer viewer : seat.getAttachmentViewers()) {
+                if (viewer.getPlayer() != viewerToIgnore) {
+                    viewer.send(lookPacket);
+                }
+            }
+        } else {
+            this._entityRotationCtr--;
+        }
+    }
+
+    private float limitHeadYaw(float headYaw, float limit) {
+        if (MathUtil.getAngleDifference(headYaw, _mountYaw) > limit) {
+            if (MathUtil.getAngleDifference(headYaw, _mountYaw + limit) <
+                MathUtil.getAngleDifference(headYaw, _mountYaw - limit)) {
+                return _mountYaw + limit;
+            } else {
+                return _mountYaw - limit;
+            }
+        }
+        return headYaw;
     }
 
     protected void synchronizeNormal(CartAttachmentSeat seat, Matrix4x4 transform, SeatedEntityNormal seated, int entityId) {

@@ -29,8 +29,45 @@ class SeatedEntityElytra extends SeatedEntity {
     private VirtualEntity fakeVehicle = null; // Vehicle in which the two fake entities sit
     private Vector fakeVehicleInitialOffset = new Vector(); // Initial relative offset of the fake vehicle
 
+    private final boolean hybrid;
+    private boolean flying = true;
+
     public SeatedEntityElytra(CartAttachmentSeat seat) {
+        this(seat, false);
+    }
+
+    public SeatedEntityElytra(CartAttachmentSeat seat, boolean hybrid) {
         super(seat);
+        this.hybrid = hybrid;
+    }
+
+    /**
+     * Gets whether this seated entity switches to an upright sitting pose while the seat is level
+     *
+     * @return True if hybrid
+     */
+    public boolean isHybrid() {
+        return hybrid;
+    }
+
+    /**
+     * Gets whether the fake player is currently shown in the elytra flying pose.
+     * Always true unless {@link #isHybrid()}
+     *
+     * @return True if flying
+     */
+    public boolean isFlying() {
+        return flying;
+    }
+
+    void setFlying(boolean flying) {
+        if (this.flying != flying) {
+            this.flying = flying;
+            if (this._fakeEntityId != -1 && this._fakeEntityIdFlipped != -1) {
+                sendUpdatedMetadata(this._fakeEntityId, false);
+                sendUpdatedMetadata(this._fakeEntityIdFlipped, true);
+            }
+        }
     }
 
     protected int getFakePlayerId() {
@@ -87,7 +124,7 @@ class SeatedEntityElytra extends SeatedEntity {
         if (this.fakeVehicle == null) {
             this.fakeVehicle = this.createPassengerVehicle();
             MathUtil.setVector(this.fakeVehicleInitialOffset, this.fakeVehicle.getRelativeOffset());
-            this.fakeVehicle.addRelativeOffset(orientation.computeElytraRelativeOffset(seat.getTransform().getYawPitchRoll()));
+            this.fakeVehicle.addRelativeOffset(orientation.computeElytraRelativeOffset(getPoseYawPitchRoll(seat.getTransform().getYawPitchRoll())));
             this.fakeVehicle.updatePosition(seat.getTransform());
             this.fakeVehicle.syncPosition(true);
         }
@@ -149,10 +186,15 @@ class SeatedEntityElytra extends SeatedEntity {
 
     private Consumer<DataWatcher> getMetadataFunction(final boolean invisible) {
         return metadata -> {
-            metadata.setFlag(EntityHandle.DATA_FLAGS, EntityHandle.DATA_FLAG_FLYING, true);
+            metadata.setFlag(EntityHandle.DATA_FLAGS, EntityHandle.DATA_FLAG_FLYING, flying);
             metadata.setFlag(EntityHandle.DATA_FLAGS, EntityHandle.DATA_FLAG_INVISIBLE, invisible);
             metadata.setFlag(EntityHandle.DATA_FLAGS, EntityHandle.DATA_FLAG_GLOWING, !invisible && seat.isFocused());
         };
+    }
+
+    // An upright sitting player has no pitch to correct the butt position for
+    private Vector getPoseYawPitchRoll(Vector pyr) {
+        return flying ? pyr : new Vector(0.0, pyr.getY(), 0.0);
     }
 
     @Override
@@ -215,7 +257,7 @@ class SeatedEntityElytra extends SeatedEntity {
             orientation.synchronizeElytra(seat, transform, pyr, this);
             if (this.fakeVehicle != null) {
                 this.fakeVehicle.setRelativeOffset(this.fakeVehicleInitialOffset);
-                this.fakeVehicle.addRelativeOffset(orientation.computeElytraRelativeOffset(pyr));
+                this.fakeVehicle.addRelativeOffset(orientation.computeElytraRelativeOffset(getPoseYawPitchRoll(pyr)));
                 this.fakeVehicle.updatePosition(transform, new Vector(0.0, this.orientation.getMountYaw(), 0.0));
             }
         }

@@ -535,6 +535,7 @@ public abstract class SeatedEntity {
     public static enum DisplayMode {
         DEFAULT(SeatedEntityNormal::new), /* Player is displayed either upright or upside-down in a cart */
         ELYTRA_SIT(SeatedEntityElytra::new), /* Player is in sitting pose while flying in an elytra */
+        ELYTRA_HYBRID(seat -> new SeatedEntityElytra(seat, true)), /* Sits upright with free head movement while level, switches to ELYTRA_SIT when tilted */
         STANDING(SeatedEntityStanding::new), /* Player is flying in a standing pose */
         HEAD(SeatedEntityHead::new), /* Players are replaced with player skulls with their face */
         NO_NAMETAG(SeatedEntityNormal::new), /* Same as DEFAULT, but no nametags are shown */
