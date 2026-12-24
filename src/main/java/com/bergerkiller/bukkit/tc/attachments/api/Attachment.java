@@ -667,6 +667,10 @@ public interface Attachment extends AttachmentNameLookup.Supplier {
         return HelperMethods.playAnimation(this, options);
     }
 
+    default boolean playExternalAnimation(AnimationOptions options) {
+        return false;
+    }
+
     /**
      * Traverses down this tree of attachments based on the target
      * path indices specified. If the attachment at this path exists,

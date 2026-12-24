@@ -27,6 +27,11 @@ repositories {
     }
     maven("https://ci.mg-dev.eu/plugin/repository/everything/")
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://mvn.lumine.io/repository/maven-public/") {
+        content {
+            includeGroup("com.ticxo.modelengine")
+        }
+    }
 }
 
 dependencies {
@@ -46,6 +51,12 @@ dependencies {
     // Optional dependencies for integrations with other plugins
     compileOnly(libs.lightapi.fork)
     compileOnly(libs.lightapi.v5)
+    compileOnly(libs.modelengine) {
+        // Published for Java 17, which Gradle otherwise refuses to use in a Java 8 project
+        attributes {
+            attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
+        }
+    }
     implementation(libs.neznamy.tab.hider)
     compileOnly(libs.signlink)
     compileOnly(libs.vault.api)

@@ -276,12 +276,13 @@ public class HelperMethods {
     }
 
     private static boolean playStoredAnimation(Attachment attachment, AnimationOptions options) {
+        boolean found = attachment.playExternalAnimation(options);
         Animation anim = attachment.getInternalState().animations.get(options.getName());
         if (anim != null) {
             attachment.startAnimation(anim.clone().applyOptions(options));
             return true;
         }
-        return false;
+        return found;
     }
 
     private static boolean playStoredAnimationRecursive(Attachment attachment, AnimationOptions options) {

@@ -31,6 +31,7 @@ import com.bergerkiller.bukkit.tc.attachments.api.AttachmentViewer;
 import com.bergerkiller.bukkit.tc.attachments.config.SavedAttachmentModelStore;
 import com.bergerkiller.bukkit.tc.attachments.control.CartAttachment;
 import com.bergerkiller.bukkit.tc.attachments.control.CartAttachmentLight;
+import com.bergerkiller.bukkit.tc.attachments.control.CartAttachmentModelEngine;
 import com.bergerkiller.bukkit.tc.attachments.control.GlowColorTeamProvider;
 import com.bergerkiller.bukkit.tc.attachments.control.SeatAttachmentMap;
 import com.bergerkiller.bukkit.tc.attachments.control.TeamProvider;
@@ -221,6 +222,11 @@ public class TrainCarts extends PluginBase {
                 AttachmentTypeRegistry.instance().register(CartAttachmentLight.TYPE);
             })
             .whenDisable(p -> AttachmentTypeRegistry.instance().unregister(CartAttachmentLight.TYPE))
+            .create();
+    private final SoftDependency<Plugin> modelEngine = SoftDependency.build(this, "ModelEngine")
+            .withInitializer(p -> p)
+            .whenEnable(p -> AttachmentTypeRegistry.instance().register(CartAttachmentModelEngine.TYPE))
+            .whenDisable(p -> AttachmentTypeRegistry.instance().unregister(CartAttachmentModelEngine.TYPE))
             .create();
     private final SoftDependency<com.bergerkiller.bukkit.tc.portals.PortalProvider> myWorldsPortalProvider = SoftDependency.build(this, "My_Worlds")
             .withInitializer(p -> {
